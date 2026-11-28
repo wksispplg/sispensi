@@ -4,6 +4,7 @@ import { ROLES } from "@/lib/constants";
 import { AnalysisDataError, loadStudentPatterns } from "@/features/bk-ai/data";
 import { analyzePatterns } from "@/features/bk-ai/service";
 import { checkAnalysisRateLimit } from "@/features/bk-ai/rate-limit";
+import { isTrustedOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 40;
@@ -33,8 +34,7 @@ export async function POST(request: Request) {
     const profile = await getProfile();
     if (!profile) return json({ success: false, error: "Silakan login terlebih dahulu." }, 401);
     if (profile.role !== ROLES.GURU_BK) return json({ success: false, error: "Analisis ini khusus untuk Guru BK." }, 403);
-    const origin = request.headers.get("origin");
-    if (request.headers.get("sec-fetch-site") === "cross-site" || (origin && origin !== new URL(request.url).origin)) return json({ success: false, error: "Permintaan harus berasal dari website SIPENSI." }, 403);
+    if (!isTrustedOrigin(request)) return json({ success: false, error: "Permintaan harus berasal dari website SIPENSI." }, 403);
     if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return json({ success: false, error: "Format permintaan harus JSON." }, 415);
     let payload: z.infer<typeof payloadSchema>;
     try { payload = await readPayload(request); }

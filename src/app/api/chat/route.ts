@@ -4,6 +4,7 @@ import { CHAT_MAX_LENGTH } from "@/features/chatbot/contract";
 import { findTopic } from "@/features/chatbot/knowledge";
 import { checkChatRateLimit } from "@/features/chatbot/rate-limit";
 import { createChatReply } from "@/features/chatbot/service";
+import { isTrustedOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 
@@ -39,12 +40,7 @@ async function readBody(request: Request): Promise<string> {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  const allowedOrigins = new Set([new URL(request.url).origin]);
-  try {
-    if (process.env.NEXT_PUBLIC_APP_URL) allowedOrigins.add(new URL(process.env.NEXT_PUBLIC_APP_URL).origin);
-  } catch { /* URL opsional yang tidak valid tidak menambah origin yang diizinkan. */ }
-  if (request.headers.get("sec-fetch-site") === "cross-site" || (origin && !allowedOrigins.has(origin))) {
+  if (!isTrustedOrigin(request)) {
     return json({ error: "Permintaan harus dikirim dari website SIPENSI." }, 403);
   }
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
