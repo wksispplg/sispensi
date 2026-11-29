@@ -10,8 +10,11 @@ export function letterVerificationUrl(token: string, requestUrl: string, configu
   if (!LETTER_TOKEN_PATTERN.test(token)) throw new Error("Token surat tidak valid.");
   const request = new URL(requestUrl);
   const base = new URL(configuredUrl?.trim() || request.origin);
-  if (!["https:", "http:"].includes(base.protocol) || base.username || base.password) throw new Error("URL aplikasi tidak valid.");
   const local = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  // Alamat bind server (0.0.0.0 / ::) tidak bisa dibuka browser; kalau sampai
+  // dipakai sebagai basis QR, lebih baik gagal daripada mencetak surat rusak.
+  const unreachable = (hostname: string) => ["0.0.0.0", "[::]", "::"].includes(hostname);
+  if (!["https:", "http:"].includes(base.protocol) || base.username || base.password || unreachable(base.hostname)) throw new Error("URL aplikasi tidak valid.");
   if (!local(request.hostname) && local(base.hostname)) throw new Error("URL publik aplikasi masih memakai localhost.");
   return new URL(`/verify/${token.toLowerCase()}`, base.origin).href;
 }

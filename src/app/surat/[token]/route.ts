@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ensureLetterPdf } from "@/features/surat/letter";
 import { LOGIN_PATH } from "@/lib/constants";
+import { getPublicOrigin, redirectResponse } from "@/lib/request-origin";
 import { LETTER_TOKEN_PATTERN, letterVerificationUrl } from "@/features/surat/qr";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ export async function GET(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.redirect(new URL(LOGIN_PATH, request.url));
+    return redirectResponse(request, LOGIN_PATH);
   }
 
   // Otorisasi lewat RLS: user hanya bisa membaca surat yang berhak ia lihat.
@@ -36,7 +37,13 @@ export async function GET(
 
   let result;
   try {
-    const verifyUrl = letterVerificationUrl(token, request.url, process.env.NEXT_PUBLIC_APP_URL);
+    // QR harus memakai alamat publik; `request.url` berisi alamat bind internal
+    // di balik proxy sehingga tautan verifikasi jadi tidak bisa dibuka.
+    const verifyUrl = letterVerificationUrl(
+      token,
+      getPublicOrigin(request) ?? request.url,
+      process.env.NEXT_PUBLIC_APP_URL,
+    );
     result = await ensureLetterPdf(token, verifyUrl);
   } catch {
     console.error("[surat] Pembuatan PDF belum berhasil.");
